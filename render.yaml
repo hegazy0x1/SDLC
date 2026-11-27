@@ -2,7 +2,10 @@ services:
   - type: web
     name: mal-secure-sdlc
     runtime: docker
+    plan: free
+    region: frankfurt
     dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
     envVars:
       - key: LLM_BASE_URL
         sync: false

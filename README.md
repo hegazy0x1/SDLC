@@ -105,7 +105,7 @@ docker run -p 8000:8000 --env-file .env sdlc
 
 - Push the repo to GitHub, then create one web service from it using the `Dockerfile`. On Render, `render.yaml` defines it as a Blueprint.
 - Set the three environment variables below in the service settings (they are not stored in the repo).
-- Give it about 1 GB RAM; Semgrep needs it.
+- `render.yaml` uses the free plan (512 MB) in Frankfurt with a health check on `/api/health`. Semgrep can need about 1 GB; if the service runs out of memory, change `plan` to `1c-2g` (2 GB).
 - Free tiers have cold starts, so the first request can be slow.
 - SQLite lives inside the container, so run history resets on every redeploy. That is acceptable for a demo.
 
