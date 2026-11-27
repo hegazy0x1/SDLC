@@ -178,7 +178,7 @@ About 8 rules. Each has `severity` and `metadata.cwe`.
 | IBAN / Emirates ID / card number passed to a logger | HIGH | CWE-532 |
 | `float` used for money amounts | MEDIUM | CWE-681 |
 
-Semgrep severities are only ERROR/WARNING/INFO, so put the real level in `metadata.defa_severity` and read that.
+Semgrep severities are only ERROR/WARNING/INFO, so put the real level in `metadata.mal_severity` and read that.
 
 ---
 

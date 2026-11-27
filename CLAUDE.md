@@ -36,7 +36,7 @@ Tests use a temporary database and never create `runs.db`.
 | 9 Dashboard | Done |
 | 10 Production signal | Done |
 | 11 Deploy + README | Next |
-| 12 Architecture draft | To do |
+| 12 Architecture draft | Draft done (human rewrite pending) |
 
 Update this table at the end of each task, and change nothing else in this file unless the human asks.
 
@@ -52,5 +52,5 @@ Update this table at the end of each task, and change nothing else in this file 
   - Accept `.py` only, because the rules are Python-only. Pasted code is scanned as `submitted.py`.
   - `store.save` uses a plain `INSERT`, and a duplicate id raises an error.
 - **Task 10 (upcoming):** the signal endpoint must use `store.append_signal(run_id, signal)`, a single UPDATE. It must never call `save()` again.
-- **Bank name:** MAL. The `defa_severity` field keeps its name.
+- **Bank name:** MAL. The severity field is `mal_severity`.
 - **README limitations to include:** scanning covers Python only; SQLite resets on redeploy; code generation and production signals are simulated.

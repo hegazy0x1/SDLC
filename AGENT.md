@@ -10,7 +10,7 @@ Related files:
 
 ## 1. Project in one paragraph
 
-A small web prototype of an AI-native secure SDLC pipeline for **MAL, a licensed Islamic neobank in the UAE**. Always call the bank "MAL" (the brief says DEFA; MAL is the name used in this prototype). A change moves through six stages: **Prompt Intake → Code Input (simulated AI generation) → Security Scan (Semgrep) → AI Triage → Gated Merge Decision → Production Signal (simulated)**. The LLM classifies and explains. Deterministic Python code makes the merge decision. Deadline is one day, so simplicity beats completeness.
+A small web prototype of an AI-native secure SDLC pipeline for **MAL, a licensed Islamic neobank in the UAE**. Always call the bank "MAL". A change moves through six stages: **Prompt Intake → Code Input (simulated AI generation) → Security Scan (Semgrep) → AI Triage → Gated Merge Decision → Production Signal (simulated)**. The LLM classifies and explains. Deterministic Python code makes the merge decision. Deadline is one day, so simplicity beats completeness.
 
 ---
 
@@ -173,12 +173,12 @@ Code generation and production signals are simulated, and the UI and README must
 - Command: `semgrep --config <abs rules path> --json --metrics=off --timeout 30 <tmpdir>` via `subprocess.run` with a **list** of args, **never** `shell=True`, `timeout=60`.
 - Never use `--config auto` or any registry or network config.
 - Write code into `tempfile.TemporaryDirectory()` using a sanitized basename. Always clean up.
-- Severity comes from `extra.metadata.defa_severity` (default MEDIUM if missing). CWE comes from `extra.metadata.cwe`.
+- Severity comes from `extra.metadata.mal_severity` (default MEDIUM if missing). CWE comes from `extra.metadata.cwe`.
 - Snippet: read from our own `code` string by line number. **Don't** use `extra.lines`; it can contain "requires login".
 - **Never execute** submitted code, in any form (`exec`, `eval`, `import`, subprocess on it).
-- Every rule must have `metadata.cwe` and `metadata.defa_severity`. Fix rules, not samples, when a rule fails to fire.
+- Every rule must have `metadata.cwe` and `metadata.mal_severity`. Fix rules, not samples, when a rule fails to fire.
 - A non-empty Semgrep `errors` list means the scan was incomplete → `status="failed"` (keep any partial findings). This applies P3: never report a partial scan as clean.
-- The field name `defa_severity` is fixed. Don't rename it to match the bank name.
+- The field name `mal_severity` is fixed. Don't rename it.
 
 ---
 

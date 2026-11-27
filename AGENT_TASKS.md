@@ -94,7 +94,7 @@ No logic beyond rank(). Write a tiny test tests/test_models.py that builds one o
 ```text
 Task 3: create rules/semgrep.yml and two sample files. Do NOT write Python app code in this task.
 
-Rules (one Semgrep rule each). Every rule must have `metadata.cwe` (e.g. "CWE-89") and `metadata.defa_severity` (CRITICAL/HIGH/MEDIUM/LOW), and target Python (`languages: [python]`); use `generic` or `regex` only where noted:
+Rules (one Semgrep rule each). Every rule must have `metadata.cwe` (e.g. "CWE-89") and `metadata.mal_severity` (CRITICAL/HIGH/MEDIUM/LOW), and target Python (`languages: [python]`); use `generic` or `regex` only where noted:
 1. hardcoded-secret: string literal assigned to a variable whose name contains key/secret/token/password. CRITICAL, CWE-798
 2. jwt-no-verify: jwt.decode(..., options={"verify_signature": False}) or verify=False. CRITICAL, CWE-347
 3. sql-string-build: cursor.execute / execute called with an f-string, "+" concatenation, or % formatting. HIGH, CWE-89
@@ -136,7 +136,7 @@ Behaviour:
   id = "f1", "f2", ... in order
   rule_id = last segment of check_id after the final "."
   title = extra.message
-  severity = extra.metadata.defa_severity (default MEDIUM if missing)
+  severity = extra.metadata.mal_severity (default MEDIUM if missing)
   cwe = extra.metadata.cwe (None if missing)
   line = start.line
   snippet = read from OUR `code` string using the line number (lines line-1 to line+1). Do NOT use extra.lines; newer Semgrep versions return "requires login" there.
