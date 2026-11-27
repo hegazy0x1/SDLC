@@ -47,6 +47,7 @@ Update this table at the end of each task, and change nothing else in this file 
 - **Task 4:** running tests requires the active venv; this goes in the README in Task 11. A non-empty Semgrep `errors` list means the scan failed.
 - **Task 6:** stored and displayed error text holds the exception type only. Logs hold the exception type and status code only. Wrapper tags are escaped with `_escape_tags()`.
 - **Task 7:** the reply is the `{"items": [...]}` wrapper. Severity and recommendation are normalized (case and spaces) before validation. One invalid item makes triage unavailable.
+  - Follow-up (Task 9 testing on Groq): a `null` `islamic_finance_note` becomes `""` before validation; the triage prompt also asks for `""`. Other fields stay strict.
 - **Task 8 follow-up (apply if not done yet):**
   - Accept `.py` only, because the rules are Python-only. Pasted code is scanned as `submitted.py`.
   - `store.save` uses a plain `INSERT`, and a duplicate id raises an error.
