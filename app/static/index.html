@@ -147,7 +147,7 @@ function stageColors(run) {
   let triage = run.triage.available ? "green" : "amber";
   if (scan.status === "failed") triage = "grey";
   const decision = d.decision === "BLOCK" ? "red" : d.decision === "WARN" ? "amber" : "green";
-  const signal = run.signals.length > 0 ? "red" : "grey";
+  const signal = run.signals.length > 0 ? "amber" : "grey";
   return [
     ["Prompt Intake", intake, a.intake_action],
     ["Code Input", "green", run.filename],
@@ -250,9 +250,49 @@ function renderDecision(run) {
   return c;
 }
 
+// ---- 7. Production signal (simulated) ----
+const SIGNAL_TYPES = ["auth_failure_spike", "unusual_access_pattern", "data_exposure_alert"];
+
+function renderSignals(run) {
+  const c = card("Simulate production signal");
+  c.appendChild(el("p", "Signals are SIMULATED. There is no real production integration.", "muted"));
+  if (run.signals.length > 0) {
+    c.appendChild(table(["", "Time", "Type"], run.signals.map((s) => [
+      pill("SIMULATED", "amber"), s.created_at, s.type,
+    ])));
+    c.appendChild(el("p", "Component " + run.component + " is under watch: new runs require security review.", "error"));
+  } else {
+    c.appendChild(el("p", "No signals.", "muted"));
+  }
+  const select = el("select");
+  SIGNAL_TYPES.forEach((t) => select.appendChild(el("option", t)));
+  const btn = el("button", "Simulate production signal");
+  btn.type = "button";
+  const err = el("div", null, "error");
+  btn.addEventListener("click", () => sendSignal(run.id, select.value, btn, err));
+  c.append(select, btn, err);
+  return c;
+}
+
+async function sendSignal(id, type, btn, err) {
+  btn.disabled = true;
+  err.textContent = "";
+  try {
+    const resp = await fetch("/api/runs/" + encodeURIComponent(id) + "/signal", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type }),
+    });
+    if (!resp.ok) { err.textContent = await errorText(resp); btn.disabled = false; return; }
+    renderRun(await resp.json());
+  } catch (e) {
+    err.textContent = "Network error.";
+    btn.disabled = false;
+  }
+}
+
 function renderRun(run) {
   $("detail").replaceChildren(
     renderStages(run), renderAssessment(run), renderFindings(run), renderTriage(run), renderDecision(run),
+    renderSignals(run),
   );
 }
 

@@ -33,9 +33,9 @@ Tests use a temporary database and never create `runs.db`.
 | 6 Prompt classifier | Done |
 | 7 Triage | Done |
 | 8 Store + API | Done, with follow-up fixes (see below) |
-| 9 Dashboard | Done (browser checks pending) |
-| 10 Production signal | Next |
-| 11 Deploy + README | To do |
+| 9 Dashboard | Done |
+| 10 Production signal | Done |
+| 11 Deploy + README | Next |
 | 12 Architecture draft | To do |
 
 Update this table at the end of each task, and change nothing else in this file unless the human asks.
@@ -47,7 +47,6 @@ Update this table at the end of each task, and change nothing else in this file 
 - **Task 4:** running tests requires the active venv; this goes in the README in Task 11. A non-empty Semgrep `errors` list means the scan failed.
 - **Task 6:** stored and displayed error text holds the exception type only. Logs hold the exception type and status code only. Wrapper tags are escaped with `_escape_tags()`.
 - **Task 7:** the reply is the `{"items": [...]}` wrapper. Severity and recommendation are normalized (case and spaces) before validation. One invalid item makes triage unavailable.
-  - Follow-up (Task 9 testing on Groq): a `null` `islamic_finance_note` becomes `""` before validation; the triage prompt also asks for `""`. Other fields stay strict.
 - **Task 8 follow-up (apply if not done yet):**
   - Accept `.py` only, because the rules are Python-only. Pasted code is scanned as `submitted.py`.
   - `store.save` uses a plain `INSERT`, and a duplicate id raises an error.

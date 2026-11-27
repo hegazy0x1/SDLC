@@ -328,7 +328,7 @@ Task 10: add the simulated production signal.
 
 Backend (main.py):
 - POST /api/runs/{id}/signal with JSON {"type": one of "auth_failure_spike", "unusual_access_pattern", "data_exposure_alert"}.
-- Create a Signal (id uuid hex[:8], created_at now, component = run.component, simulated True), append it to run.signals, save the run, and add run.component to WATCHED.
+- Create a Signal (id uuid hex[:8], created_at now, component = run.component, simulated True), store it with store.append_signal(run_id, signal) (a single UPDATE; never call save() again), and add run.component to WATCHED.
 - Return the updated run.
 
 Frontend:
@@ -353,6 +353,7 @@ Task 11: deployment and README. No app logic changes.
 - Add render.yaml for one Docker web service with env vars LLM_BASE_URL, LLM_API_KEY, LLM_MODEL (sync: false).
 - Write README.md with: one-line description, architecture in 5 bullets (six stages), local run (venv + pip + uvicorn), Docker run, deploy to Render/Railway (note: give it ~1 GB RAM for Semgrep; free tier has cold starts; SQLite resets on redeploy — acceptable for a demo), env vars table, demo scenarios table copied from PROJECT_PLAN.md §9, key design decisions (LLM advises / code decides; AI can raise severity never lower; fail closed), known limitations, how to run tests.
 Only describe features that actually exist in the code. Check each README claim against the code before writing it.
+Also: inside the running Docker container, verify the signal endpoint works (SQLite version differs from my machine). Run: docker exec <container> python -c "import sqlite3; print(sqlite3.sqlite_version)" and do one POST /api/runs/{id}/signal against the container. Show me both outputs.
 ```
 
 **Check before moving on**

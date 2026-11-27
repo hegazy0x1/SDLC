@@ -3,7 +3,7 @@ import json
 import sqlite3
 from contextlib import closing
 
-from app.models import Run
+from app.models import Run, Signal
 
 DB_PATH = "runs.db"
 
@@ -48,3 +48,13 @@ def list_runs() -> list[dict]:
             "decision": run["decision"]["decision"],
         })
     return summaries
+
+
+def append_signal(run_id: str, signal: Signal) -> bool:
+    """Append one signal to a stored run with a single UPDATE. Returns False if the run is missing."""
+    with closing(_connect()) as conn, conn:
+        cur = conn.execute(
+            "UPDATE runs SET data = json_insert(data, '$.signals[#]', json(?)) WHERE id = ?",
+            (signal.model_dump_json(), run_id),
+        )
+    return cur.rowcount == 1

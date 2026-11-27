@@ -4,11 +4,11 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import Body, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 
 from app import llm, scanner, store
-from app.models import ALL_COMPONENTS, Run, TriageResult
+from app.models import ALL_COMPONENTS, Run, Signal, TriageResult
 from app.policy import decide
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -17,6 +17,7 @@ MAX_PROMPT_CHARS = 2000
 MAX_CODE_BYTES = 100 * 1024
 ALLOWED_EXTENSIONS = {".py"}
 DEFAULT_FILENAME = "submitted.py"
+SIGNAL_TYPES = {"auth_failure_spike", "unusual_access_pattern", "data_exposure_alert"}
 
 WATCHED: set[str] = set()
 
@@ -117,6 +118,27 @@ def get_run(run_id: str) -> Run:
     if run is None:
         raise HTTPException(status_code=404, detail="Run not found.")
     return run
+
+
+@app.post("/api/runs/{run_id}/signal", response_model=Run)
+def add_signal(run_id: str, signal_type: str = Body(..., embed=True, alias="type")) -> Run:
+    """Attach a SIMULATED production signal to a run and put its component under watch."""
+    if signal_type not in SIGNAL_TYPES:
+        raise _bad("Unknown signal type. Use one of: " + ", ".join(sorted(SIGNAL_TYPES)) + ".")
+    run = store.get(run_id)
+    if run is None:
+        raise HTTPException(status_code=404, detail="Run not found.")
+    signal = Signal(
+        id=uuid.uuid4().hex[:8],
+        type=signal_type,
+        created_at=datetime.now(timezone.utc).isoformat(),
+        component=run.component,
+        simulated=True,
+    )
+    if not store.append_signal(run_id, signal):
+        raise HTTPException(status_code=404, detail="Run not found.")
+    WATCHED.add(run.component)
+    return store.get(run_id)
 
 
 @app.get("/")

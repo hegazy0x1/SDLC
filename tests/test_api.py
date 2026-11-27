@@ -109,3 +109,24 @@ def test_save_duplicate_id_raises(client):
     run = store.get(run_id)
     with pytest.raises(sqlite3.IntegrityError):
         store.save(run)
+
+
+def test_signal_puts_component_under_watch(client):
+    first = post_file(client, "clean.py", component="payments").json()
+    assert "security reviewer" not in first["decision"]["reviewers_required"]
+    r = client.post(f"/api/runs/{first['id']}/signal", json={"type": "auth_failure_spike"})
+    assert r.status_code == 200
+    signals = r.json()["signals"]
+    assert len(signals) == 1
+    assert signals[0]["type"] == "auth_failure_spike"
+    assert signals[0]["component"] == "payments"
+    assert signals[0]["simulated"] is True
+    assert client.get(f"/api/runs/{first['id']}").json()["signals"] == signals
+    second = post_file(client, "clean.py", component="payments").json()
+    assert "security reviewer" in second["decision"]["reviewers_required"]
+
+
+def test_signal_bad_type_400_and_missing_run_404(client):
+    run = post_file(client, "clean.py").json()
+    assert client.post(f"/api/runs/{run['id']}/signal", json={"type": "nope"}).status_code == 400
+    assert client.post("/api/runs/missing1/signal", json={"type": "auth_failure_spike"}).status_code == 404
