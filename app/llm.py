@@ -45,7 +45,9 @@ TRIAGE_SYSTEM = (
     'Return ONLY a JSON object of the form {"items": [...]}, with one object per finding, each with keys: '
     'finding_id, severity ("CRITICAL", "HIGH", "MEDIUM" or "LOW"), cwe, islamic_finance_note, remediation, '
     'merge_recommendation ("block", "warn" or "pass"), sharia_review (true or false). '
-    "Only use finding_ids from the input. Use null for cwe if unsure. No other text."
+    "Only use finding_ids from the input. Use null for cwe if unsure. "
+    'Use "" (empty string) for islamic_finance_note if there is no Islamic finance angle, never null. '
+    "No other text."
 )
 
 
@@ -116,10 +118,12 @@ def classify_prompt(prompt: str) -> PromptAssessment:
 
 
 def _normalize_item(raw: object) -> object:
-    """Fix the case of severity and merge_recommendation; validation still decides."""
+    """Fix the case of severity and merge_recommendation, and a null note; validation still decides."""
     if not isinstance(raw, dict):
         return raw
     raw = dict(raw)
+    if raw.get("islamic_finance_note", "") is None:
+        raw["islamic_finance_note"] = ""
     if isinstance(raw.get("severity"), str):
         raw["severity"] = raw["severity"].strip().upper()
     if isinstance(raw.get("merge_recommendation"), str):

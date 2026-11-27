@@ -193,3 +193,18 @@ def test_triage_normalizes_case(monkeypatch):
     assert r.available is True
     assert r.items[0].severity == Severity.HIGH
     assert r.items[0].merge_recommendation == "block"
+
+
+def test_triage_null_note_becomes_empty(monkeypatch):
+    monkeypatch.setattr(llm, "_chat_json", fake_reply({"items": [triage_item("f1", islamic_finance_note=None)]}))
+    r = llm.triage_findings([make_finding("f1")], "code", "docs")
+    assert r.available is True
+    assert r.items[0].islamic_finance_note == ""
+
+
+def test_triage_missing_or_wrong_type_note_still_fails(monkeypatch):
+    item = triage_item("f1")
+    del item["islamic_finance_note"]
+    for bad in (item, triage_item("f1", islamic_finance_note=5)):
+        monkeypatch.setattr(llm, "_chat_json", fake_reply({"items": [bad]}))
+        assert llm.triage_findings([make_finding("f1")], "code", "docs").available is False

@@ -1,10 +1,341 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <title>Pipeline dashboard</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MAL Secure SDLC Pipeline</title>
+<style>
+  :root {
+    --green: #1e7d34; --green-bg: #e3f4e7;
+    --amber: #9a6200; --amber-bg: #fff3d6;
+    --red: #b3261e; --red-bg: #fde4e2;
+    --grey: #5f6368; --grey-bg: #eceff1;
+    --border: #d0d5da;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, sans-serif; font-size: 14px; color: #1f2328; background: #f6f8fa; }
+  .banner { background: var(--red); color: #fff; text-align: center; padding: 8px; font-weight: 600; }
+  header { padding: 12px 16px; }
+  header h1 { margin: 0; font-size: 20px; }
+  main { display: grid; grid-template-columns: 360px 1fr; gap: 16px; padding: 0 16px 16px; }
+  @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
+  .card { background: #fff; border: 1px solid var(--border); border-radius: 6px; padding: 12px; margin-bottom: 16px; }
+  .card h2 { margin: 0 0 8px; font-size: 15px; }
+  label { display: block; font-weight: 600; margin: 8px 0 4px; }
+  textarea, select, input[type=file] { width: 100%; font: inherit; }
+  textarea { padding: 6px; border: 1px solid var(--border); border-radius: 4px; }
+  #code { font-family: ui-monospace, monospace; font-size: 12px; }
+  .hint { color: var(--grey); font-size: 12px; margin: 2px 0 0; }
+  button { margin-top: 12px; padding: 8px 16px; font: inherit; font-weight: 600; border: 0; border-radius: 4px; background: #0b57d0; color: #fff; cursor: pointer; }
+  button:disabled { background: var(--grey); cursor: wait; }
+  .error { color: var(--red); font-weight: 600; margin-top: 8px; }
+  #history { list-style: none; margin: 0; padding: 0; }
+  #history li { padding: 6px; border-bottom: 1px solid var(--border); cursor: pointer; display: flex; justify-content: space-between; gap: 8px; }
+  #history li:hover { background: var(--grey-bg); }
+  .stages { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+  @media (max-width: 1000px) { .stages { grid-template-columns: repeat(3, 1fr); } }
+  .stage { border-radius: 4px; padding: 8px; text-align: center; font-weight: 600; border: 2px solid; }
+  .stage small { display: block; font-weight: 400; margin-top: 4px; }
+  .green { color: var(--green); background: var(--green-bg); border-color: var(--green); }
+  .amber { color: var(--amber); background: var(--amber-bg); border-color: var(--amber); }
+  .red { color: var(--red); background: var(--red-bg); border-color: var(--red); }
+  .grey { color: var(--grey); background: var(--grey-bg); border-color: var(--grey); }
+  .pill { display: inline-block; padding: 1px 6px; border-radius: 3px; font-size: 12px; font-weight: 600; border: 1px solid; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 6px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { background: var(--grey-bg); }
+  .decision { font-size: 28px; font-weight: 700; text-align: center; padding: 16px; border-radius: 6px; border: 3px solid; margin-bottom: 8px; }
+  pre { white-space: pre-wrap; background: var(--grey-bg); padding: 8px; border-radius: 4px; font-size: 12px; }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 0; }
+  dt { font-weight: 600; }
+  dd { margin: 0; }
+  .muted { color: var(--grey); }
+</style>
 </head>
 <body>
-  <h1>Pipeline dashboard</h1>
+<div class="banner">Demo only — do not paste real customer data or real secrets.</div>
+<header><h1>MAL Secure SDLC Pipeline</h1></header>
+<main>
+  <section>
+    <form id="run-form" class="card">
+      <h2>New change</h2>
+      <label for="prompt">Prompt</label>
+      <textarea id="prompt" rows="4" maxlength="2000" required></textarea>
+      <label for="code">Simulated AI-generated code</label>
+      <textarea id="code" rows="10" spellcheck="false"></textarea>
+      <label for="file">…or upload a .py file</label>
+      <input id="file" type="file" accept=".py">
+      <p class="hint">Use either the code box or a file, not both. Python only.</p>
+      <label for="component">Component</label>
+      <select id="component"></select>
+      <button id="run-btn" type="submit">Run</button>
+      <div id="form-error" class="error"></div>
+    </form>
+    <div class="card">
+      <h2>Run history</h2>
+      <ul id="history"></ul>
+    </div>
+  </section>
+  <section id="detail">
+    <div class="card muted">Run a change or pick one from the history.</div>
+  </section>
+</main>
+<script>
+"use strict";
+
+// Must match ALL_COMPONENTS in app/models.py.
+const COMPONENTS = ["payments", "auth", "kyc", "financing", "customer-api", "notifications", "docs"];
+
+const $ = (id) => document.getElementById(id);
+
+// Create an element with plain text content (never HTML).
+function el(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text !== undefined && text !== null) node.textContent = String(text);
+  if (className) node.className = className;
+  return node;
+}
+
+function card(title) {
+  const c = el("div", null, "card");
+  c.appendChild(el("h2", title));
+  return c;
+}
+
+function severityColor(sev) {
+  if (sev === "CRITICAL" || sev === "HIGH") return "red";
+  if (sev === "MEDIUM") return "amber";
+  return "green";
+}
+
+function pill(text, color) {
+  return el("span", text, "pill " + color);
+}
+
+function list(items, emptyText) {
+  if (!items || items.length === 0) return el("p", emptyText, "muted");
+  const ul = el("ul");
+  items.forEach((item) => ul.appendChild(el("li", item)));
+  return ul;
+}
+
+function table(headers, rows) {
+  const t = el("table");
+  const tr = el("tr");
+  headers.forEach((h) => tr.appendChild(el("th", h)));
+  t.appendChild(tr);
+  rows.forEach((cells) => {
+    const row = el("tr");
+    cells.forEach((c) => {
+      const td = el("td");
+      if (c instanceof Node) td.appendChild(c); else td.textContent = c ?? "—";
+      row.appendChild(td);
+    });
+    t.appendChild(row);
+  });
+  return t;
+}
+
+// ---- 1. Stage boxes ----
+function stageColors(run) {
+  const a = run.assessment, scan = run.scan, d = run.decision;
+  const intake = a.intake_action === "REJECT" ? "red" : a.intake_action === "FLAG" ? "amber" : "green";
+  let scanColor = "green";
+  if (scan.status === "failed") scanColor = "red";
+  else if (scan.findings.some((f) => f.severity === "CRITICAL" || f.severity === "HIGH")) scanColor = "red";
+  else if (scan.findings.some((f) => f.severity === "MEDIUM")) scanColor = "amber";
+  let triage = run.triage.available ? "green" : "amber";
+  if (scan.status === "failed") triage = "grey";
+  const decision = d.decision === "BLOCK" ? "red" : d.decision === "WARN" ? "amber" : "green";
+  const signal = run.signals.length > 0 ? "red" : "grey";
+  return [
+    ["Prompt Intake", intake, a.intake_action],
+    ["Code Input", "green", run.filename],
+    ["Security Scan", scanColor, scan.status === "failed" ? "FAILED" : scan.findings.length + " finding(s)"],
+    ["AI Triage", triage, scan.status === "failed" ? "skipped" : run.triage.available ? "available" : "unavailable"],
+    ["Merge Decision", decision, d.decision],
+    ["Production Signal", signal, run.signals.length > 0 ? run.signals.length + " SIMULATED" : "none"],
+  ];
+}
+
+function renderStages(run) {
+  const c = card("Pipeline");
+  const row = el("div", null, "stages");
+  stageColors(run).forEach(([name, color, sub]) => {
+    const box = el("div", name, "stage " + color);
+    box.appendChild(el("small", sub));
+    row.appendChild(box);
+  });
+  c.appendChild(row);
+  const meta = el("p", "Run " + run.id + " · " + run.component + " · " + run.created_at, "muted");
+  c.appendChild(meta);
+  return c;
+}
+
+// ---- 2. Prompt assessment ----
+function renderAssessment(run) {
+  const a = run.assessment;
+  const c = card("Prompt assessment");
+  if (!a.llm_ok) c.appendChild(el("p", "Classifier unavailable — prompt flagged for security review.", "error"));
+  const dl = el("dl");
+  const add = (k, v) => { dl.appendChild(el("dt", k)); const dd = el("dd"); dd.appendChild(v instanceof Node ? v : el("span", v)); dl.appendChild(dd); };
+  add("Prompt", run.prompt);
+  add("Risk level", a.risk_level);
+  const action = a.intake_action;
+  add("Intake action", pill(action, action === "REJECT" ? "red" : action === "FLAG" ? "amber" : "green"));
+  add("Categories", a.categories.length ? a.categories.join(", ") : "none");
+  add("Rationale", a.rationale);
+  c.appendChild(dl);
+  return c;
+}
+
+// ---- 3. Findings ----
+function renderFindings(run) {
+  const scan = run.scan;
+  const c = card("Security scan findings");
+  if (scan.status === "failed") {
+    c.appendChild(el("p", "SCAN FAILED: " + (scan.error || "unknown error"), "error"));
+  }
+  if (scan.findings.length > 0) {
+    c.appendChild(table(["ID", "Severity", "Rule", "CWE", "Line"], scan.findings.map((f) => [
+      f.id, pill(f.severity, severityColor(f.severity)), f.rule_id, f.cwe, String(f.line),
+    ])));
+  } else if (scan.status === "ok") {
+    c.appendChild(el("p", "No findings.", "muted"));
+  }
+  c.appendChild(el("p", "Scan time: " + scan.duration_ms + " ms", "muted"));
+  return c;
+}
+
+// ---- 4. Triage ----
+function renderTriage(run) {
+  const t = run.triage;
+  const c = card("AI triage (advisory)");
+  if (!t.available) {
+    c.appendChild(el("p", "Triage unavailable" + (t.error ? ": " + t.error : "") + ". Scanner severity is used and a security reviewer is required.", "error"));
+    return c;
+  }
+  if (t.items.length === 0) {
+    c.appendChild(el("p", "Nothing to triage.", "muted"));
+    return c;
+  }
+  c.appendChild(table(
+    ["Finding", "AI severity", "CWE", "Islamic finance note", "Remediation", "AI recommendation"],
+    t.items.map((i) => [
+      i.finding_id, pill(i.severity, severityColor(i.severity)), i.cwe,
+      i.islamic_finance_note, i.remediation, i.merge_recommendation,
+    ]),
+  ));
+  c.appendChild(el("p", "The AI recommendation is shown for information only. The merge decision is made by policy code.", "muted"));
+  return c;
+}
+
+// ---- 5 & 6. Decision and remediation brief ----
+function renderDecision(run) {
+  const d = run.decision;
+  const color = d.decision === "BLOCK" ? "red" : d.decision === "WARN" ? "amber" : "green";
+  const c = card("Merge decision");
+  c.appendChild(el("div", d.decision, "decision " + color));
+  c.appendChild(el("h3", "Reasons"));
+  c.appendChild(list(d.reasons, "None."));
+  c.appendChild(el("h3", "Reviewers required"));
+  c.appendChild(list(d.reviewers_required, "None."));
+  c.appendChild(el("h3", "AI downgrades (ignored by policy)"));
+  c.appendChild(list(d.ai_downgrades, "None."));
+  c.appendChild(el("p", "Policy version " + d.policy_version, "muted"));
+  if (d.remediation_brief) {
+    c.appendChild(el("h3", "Remediation brief"));
+    c.appendChild(el("pre", d.remediation_brief));
+  }
+  return c;
+}
+
+function renderRun(run) {
+  $("detail").replaceChildren(
+    renderStages(run), renderAssessment(run), renderFindings(run), renderTriage(run), renderDecision(run),
+  );
+}
+
+function showMessage(text, className) {
+  $("detail").replaceChildren(el("div", text, "card " + className));
+}
+
+// ---- API calls ----
+async function errorText(resp) {
+  try {
+    const body = await resp.json();
+    if (typeof body.detail === "string") return body.detail;
+  } catch (e) { /* not JSON */ }
+  return "Request failed (HTTP " + resp.status + ").";
+}
+
+async function loadHistory() {
+  const ul = $("history");
+  try {
+    const resp = await fetch("/api/runs");
+    if (!resp.ok) throw new Error();
+    const runs = await resp.json();
+    ul.replaceChildren();
+    if (runs.length === 0) ul.appendChild(el("li", "No runs yet.", "muted"));
+    runs.forEach((r) => {
+      const li = el("li");
+      li.appendChild(el("span", r.id + " · " + r.component));
+      li.appendChild(pill(r.decision, r.decision === "BLOCK" ? "red" : r.decision === "WARN" ? "amber" : "green"));
+      li.addEventListener("click", () => loadRun(r.id));
+      ul.appendChild(li);
+    });
+  } catch (e) {
+    ul.replaceChildren(el("li", "Could not load history.", "error"));
+  }
+}
+
+async function loadRun(id) {
+  showMessage("Loading run…", "muted");
+  try {
+    const resp = await fetch("/api/runs/" + encodeURIComponent(id));
+    if (!resp.ok) { showMessage(await errorText(resp), "error"); return; }
+    renderRun(await resp.json());
+  } catch (e) {
+    showMessage("Could not load run.", "error");
+  }
+}
+
+async function submitRun(event) {
+  event.preventDefault();
+  const btn = $("run-btn");
+  $("form-error").textContent = "";
+  const form = new FormData();
+  form.append("prompt", $("prompt").value);
+  form.append("component", $("component").value);
+  const file = $("file").files[0];
+  if (file) form.append("file", file);
+  if ($("code").value) form.append("code", $("code").value);
+
+  btn.disabled = true;
+  btn.textContent = "Running…";
+  showMessage("Running pipeline: prompt intake, Semgrep scan, AI triage, policy decision…", "muted");
+  try {
+    const resp = await fetch("/api/runs", { method: "POST", body: form });
+    if (!resp.ok) {
+      const msg = await errorText(resp);
+      $("form-error").textContent = msg;
+      showMessage("Run not started: " + msg, "error");
+      return;
+    }
+    renderRun(await resp.json());
+    loadHistory();
+  } catch (e) {
+    $("form-error").textContent = "Network error.";
+    showMessage("Network error.", "error");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Run";
+  }
+}
+
+COMPONENTS.forEach((c) => $("component").appendChild(el("option", c)));
+$("run-form").addEventListener("submit", submitRun);
+loadHistory();
+</script>
 </body>
 </html>
