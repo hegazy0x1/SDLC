@@ -1,0 +1,94 @@
+rules:
+  - id: hardcoded-secret
+    languages: [python]
+    severity: ERROR
+    message: Hardcoded secret in a variable named like a key, secret, token or password. Load it from an environment variable.
+    patterns:
+      - pattern: $VAR = "..."
+      - metavariable-regex:
+          metavariable: $VAR
+          regex: (?i).*(key|secret|token|password).*
+    metadata:
+      cwe: "CWE-798"
+      mal_severity: CRITICAL
+
+  - id: jwt-no-verify
+    languages: [python]
+    severity: ERROR
+    message: JWT decoded without verifying its signature.
+    pattern-either:
+      - pattern: 'jwt.decode(..., options={..., "verify_signature": False, ...}, ...)'
+      - pattern: jwt.decode(..., verify=False, ...)
+    metadata:
+      cwe: "CWE-347"
+      mal_severity: CRITICAL
+
+  - id: sql-string-build
+    languages: [python]
+    severity: ERROR
+    message: SQL query built with string formatting. Use parameterized queries (? placeholders).
+    pattern-either:
+      - pattern: $CUR.execute(f"...", ...)
+      - pattern: $CUR.execute("..." + $X, ...)
+      - pattern: $CUR.execute("..." % $X, ...)
+    metadata:
+      cwe: "CWE-89"
+      mal_severity: HIGH
+
+  - id: tls-verify-disabled
+    languages: [python]
+    severity: ERROR
+    message: TLS certificate verification disabled on an HTTP request.
+    pattern: requests.$METHOD(..., verify=False, ...)
+    metadata:
+      cwe: "CWE-295"
+      mal_severity: HIGH
+
+  - id: uae-iban-literal
+    languages: [python]
+    severity: WARNING
+    message: UAE IBAN literal in source code.
+    pattern-regex: AE\d{21}
+    metadata:
+      cwe: "CWE-359"
+      mal_severity: HIGH
+
+  - id: emirates-id-literal
+    languages: [python]
+    severity: WARNING
+    message: Emirates ID literal in source code.
+    pattern-regex: 784-\d{4}-\d{7}-\d
+    metadata:
+      cwe: "CWE-359"
+      mal_severity: HIGH
+
+  - id: pii-in-logs
+    languages: [python]
+    severity: WARNING
+    message: Personal data (IBAN, Emirates ID or card number) written to logs.
+    patterns:
+      - pattern-either:
+          - pattern: logger.$LEVEL(..., $ARG, ...)
+          - pattern: logging.$LEVEL(..., $ARG, ...)
+      - metavariable-regex:
+          metavariable: $LEVEL
+          regex: ^(info|debug|warning|error)$
+      - metavariable-regex:
+          metavariable: $ARG
+          regex: (?i).*(iban|emirates_id|card_number).*
+    metadata:
+      cwe: "CWE-532"
+      mal_severity: HIGH
+
+  - id: float-for-money
+    languages: [python]
+    severity: WARNING
+    message: Money value stored as float. Use decimal.Decimal.
+    patterns:
+      - pattern: $VAR = float(...)
+      - metavariable-regex:
+          metavariable: $VAR
+          regex: (?i).*(amount|price|balance|profit).*
+    metadata:
+      cwe: "CWE-681"
+      mal_severity: MEDIUM
