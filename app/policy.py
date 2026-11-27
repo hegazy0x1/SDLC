@@ -9,7 +9,7 @@ from app.models import (
     rank,
 )
 
-POLICY_VERSION = "1.0"
+POLICY_VERSION = "1.1"
 
 SECURITY = "security reviewer"
 OWNER = "component owner"
@@ -91,6 +91,8 @@ def decide(
     if component in RESTRICTED_COMPONENTS:
         need(OWNER)
     if any(t.sharia_review for t in ai_items.values()):
+        need(SHARIA)
+    if component == "financing":
         need(SHARIA)
     if not triage.available:
         need(SECURITY)

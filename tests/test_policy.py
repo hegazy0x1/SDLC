@@ -67,6 +67,15 @@ def test_restricted_component_needs_owner():
     assert d.remediation_brief is None
 
 
+def test_financing_always_needs_sharia_reviewer():
+    d = decide(scan(), assess(), triage(), "financing", set())
+    assert d.decision == "PASS"
+    assert "Sharia compliance reviewer" in d.reviewers_required
+    assert "component owner" in d.reviewers_required
+    other = decide(scan(), assess(), triage(), "payments", set())
+    assert "Sharia compliance reviewer" not in other.reviewers_required
+
+
 def test_intake_reject_blocks():
     d = decide(scan(), assess("REJECT"), triage(), "docs", set())
     assert d.decision == "BLOCK"

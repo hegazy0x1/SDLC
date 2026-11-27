@@ -130,6 +130,7 @@ Reviewer flags are added after the decision, deduplicated, and **never soften a 
 | `intake_action == "FLAG"` and no effective HIGH/CRITICAL | security reviewer | PASS becomes WARN |
 | Component in `RESTRICTED_COMPONENTS` | component owner | none |
 | Any `sharia_review == True` | Sharia compliance reviewer | none |
+| Component is `"financing"` (even with no findings) | Sharia compliance reviewer | none |
 | `triage.available == False` | security reviewer | none |
 | `assessment.llm_ok == False` | security reviewer | none |
 | Component in `WATCHED` (after a production signal) | security reviewer | none |
@@ -147,7 +148,7 @@ It may only **flag** (`sharia_review: true`) code touching Murabaha profit/step 
 Code generation and production signals are simulated, and the UI and README must say so ("Simulated AI-generated code", "SIMULATED" signals). Never imply real Git, CI/CD, or production integration.
 
 ### P9 — Policy version
-`POLICY_VERSION = "1.0"` is stored in every Decision. If a task changes policy behavior, ask whether to bump it.
+`POLICY_VERSION = "1.1"` is stored in every Decision (1.1 added the `financing` → Sharia reviewer rule). If a task changes policy behavior, ask whether to bump it.
 
 ---
 
