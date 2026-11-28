@@ -7,17 +7,11 @@ from pathlib import Path
 from fastapi import Body, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 
-from app import llm, scanner, store
-from app.models import ALL_COMPONENTS, Run, Signal, TriageResult
-from app.policy import decide
+from app import store
+from app.models import Run, Signal
+from app.pipeline import DEFAULT_FILENAME, MAX_CODE_BYTES, SIGNAL_TYPES, run_pipeline, validate_input
 
 STATIC_DIR = Path(__file__).parent / "static"
-
-MAX_PROMPT_CHARS = 2000
-MAX_CODE_BYTES = 100 * 1024
-ALLOWED_EXTENSIONS = {".py"}
-DEFAULT_FILENAME = "submitted.py"
-SIGNAL_TYPES = {"auth_failure_spike", "unusual_access_pattern", "data_exposure_alert"}
 
 WATCHED: set[str] = set()
 
@@ -35,28 +29,14 @@ def _bad(message: str) -> HTTPException:
     return HTTPException(status_code=400, detail=message)
 
 
-def _read_input(code: str | None, file: UploadFile | None) -> tuple[str, str]:
-    """Return (code, filename) from exactly one of the text field or the upload."""
+def _read_input(code: str | None, file: UploadFile | None) -> tuple[bytes, str]:
+    """Return (raw bytes, filename) from exactly one of the text field or the upload."""
     has_file = file is not None and bool(file.filename)
     if has_file == bool(code):
         raise _bad("Provide either code or a file, not both and not neither.")
     if has_file:
-        filename = file.filename
-        raw = file.file.read(MAX_CODE_BYTES + 1)
-    else:
-        filename = DEFAULT_FILENAME
-        raw = code.encode("utf-8")
-    if Path(filename).suffix.lower() not in ALLOWED_EXTENSIONS:
-        raise _bad("File type not allowed. Only .py files are supported.")
-    if len(raw) > MAX_CODE_BYTES:
-        raise _bad("Code is larger than 100 KB.")
-    try:
-        text = raw.decode("utf-8")
-    except UnicodeDecodeError:
-        raise _bad("Code must be UTF-8 text.")
-    if not text.strip():
-        raise _bad("Code is empty.")
-    return text, filename
+        return file.file.read(MAX_CODE_BYTES + 1), file.filename
+    return code.encode("utf-8"), DEFAULT_FILENAME
 
 
 @app.get("/api/health")
@@ -73,36 +53,12 @@ def create_run(
     file: UploadFile | None = File(None),
 ) -> Run:
     """Run the full pipeline on one change and store the result."""
-    if not prompt or not prompt.strip():
-        raise _bad("Prompt is required.")
-    if len(prompt) > MAX_PROMPT_CHARS:
-        raise _bad("Prompt is longer than 2000 characters.")
-    if component not in ALL_COMPONENTS:
-        raise _bad("Unknown component. Use one of: " + ", ".join(ALL_COMPONENTS) + ".")
-    text, filename = _read_input(code, file)
-
-    assessment = llm.classify_prompt(prompt)
-    scan = scanner.run_scan(text, filename)
-    if scan.status == "ok":
-        triage = llm.triage_findings(scan.findings, text, component)
-    else:
-        triage = TriageResult(available=False, error="scan failed")
-    decision = decide(scan, assessment, triage, component, WATCHED)
-
-    run = Run(
-        id=uuid.uuid4().hex[:8],
-        created_at=datetime.now(timezone.utc).isoformat(),
-        prompt=prompt,
-        filename=Path(filename).name,
-        component=component,
-        code=text,
-        assessment=assessment,
-        scan=scan,
-        triage=triage,
-        decision=decision,
-    )
-    store.save(run)
-    return run
+    raw, filename = _read_input(code, file)
+    try:
+        text = validate_input(prompt, component, raw, filename)
+    except ValueError as exc:
+        raise _bad(str(exc))
+    return run_pipeline(prompt, text, filename, component, WATCHED)
 
 
 @app.get("/api/runs")
