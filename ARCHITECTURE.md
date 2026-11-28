@@ -31,7 +31,7 @@ The human moves from doing every check to owning the policy and handling what it
 
 ## 2. Reference architecture
 
-A change moves through six stages. In the prototype, all six run in one synchronous request, `POST /api/runs` (`app/main.py`), and the result is stored as a single run record.
+A change moves through six stages. In the prototype, stages 1–5 run synchronously in one function, `run_pipeline()` (`app/pipeline.py`), and the result is stored as a single run record. Stage 6 is a separate action on a stored run. Two front ends call the same `validate_input()` and `run_pipeline()`: the FastAPI app (`POST /api/runs`, `app/main.py`, with the dashboard in `app/static/index.html`) and a Streamlit live demo (`streamlit_app.py`), so the policy is identical in both.
 
 ```mermaid
 flowchart LR
@@ -47,7 +47,7 @@ flowchart LR
 
 **Stage 1: Prompt Intake (automated).** The developer's prompt is sent to an LLM, which returns a risk level, categories, a short rationale and unsafe excerpts (`app/llm.py`, `classify_prompt`). The LLM does not choose the action directly. Code maps the result to an intake action: the `evade_review` category means REJECT, a high or critical risk level means FLAG, and anything else means ALLOW. Categories outside a fixed allow-list are dropped.
 
-**Stage 2: Code Input (simulated).** The prototype does not generate code. The user pastes code or uploads a file, and the UI labels it "Simulated AI-generated code" (`app/static/index.html`). Input is limited to a 2,000-character prompt, 100 KB of UTF-8 code, a `.py` extension and a component from a fixed list (`app/main.py`). Bad input gets an HTTP 400.
+**Stage 2: Code Input (simulated).** The prototype does not generate code. The user pastes code or uploads a file, and the UI labels it "Simulated AI-generated code" (`app/static/index.html`). Input is limited to a 2,000-character prompt, 100 KB of UTF-8 code, a `.py` extension and a component from a fixed list (`validate_input()`, `app/pipeline.py`). Bad input gets an HTTP 400.
 
 **Stage 3: Security Scan (automated, deterministic).** Semgrep runs eight local Python rules: hardcoded secrets, unverified JWT, SQL built from strings, disabled TLS verification, UAE IBAN and Emirates ID literals, personal data in logs, and `float` for money (`rules/semgrep.yml`). The code is written to a temporary directory and scanned with an argument list (no shell), `--metrics=off` and a local config only (`app/scanner.py`). It is never executed. Severity comes from each rule's metadata, defaulting to MEDIUM.
 
@@ -63,6 +63,7 @@ Anything a fixed rule can decide from evidence is automated: validation, scannin
 
 - **A flagged prompt with no high-severity findings.** SAST cannot see a business-logic bypass, so a risky prompt plus "clean" code is exactly where a person is needed.
 - **Restricted components** (payments, auth, KYC, financing). The component owner signs off.
+- **The `financing` component** always also needs a Sharia compliance reviewer (policy 1.1).
 - **Islamic-finance logic.** A Sharia compliance reviewer decides.
 - **Any failure in the AI layer,** and any component under watch after a production signal.
 
@@ -110,7 +111,7 @@ A related rule is that **one invalid triage item makes the whole triage unavaila
 
 Each component fails toward more scrutiny, never toward PASS:
 
-- **Scanner.** If Semgrep is missing, times out, exits with a code other than 0 or 1, returns unparseable JSON, or returns a **non-empty `errors` list**, the result is `status="failed"` (`app/scanner.py`). The last case matters because Semgrep can fail to parse a file yet exit normally with zero results, which would otherwise look clean. A failed scan is BLOCK by rule 1, triage is skipped, and a security reviewer is required (`app/main.py`).
+- **Scanner.** If Semgrep is missing, times out, exits with a code other than 0 or 1, returns unparseable JSON, or returns a **non-empty `errors` list**, the result is `status="failed"` (`app/scanner.py`). The last case matters because Semgrep can fail to parse a file yet exit normally with zero results, which would otherwise look clean. A failed scan is BLOCK by rule 1, triage is skipped, and a security reviewer is required (`app/pipeline.py`).
 - **Prompt classifier.** Any exception or invalid output gives `intake_action="FLAG"` and `llm_ok=False`, which requires a security reviewer and turns a PASS into a WARN (`app/llm.py`, `app/policy.py`).
 - **Triage.** Any exception or invalid output gives `available=False`. The policy then uses scanner severities only and requires a security reviewer.
 - **No API key.** A missing `LLM_API_KEY` or `LLM_MODEL` raises inside `_chat_json` and takes the same failure paths. The app still runs without a key; it routes everything to a human.
@@ -129,7 +130,7 @@ Prompt instructions reduce the chance of injection; the ratchet and deterministi
 
 ### 3.5 Python-only scanning
 
-The rules are written for Python, so the API accepts only `.py` files (`app/main.py`), and pasted code is scanned as `submitted.py`. Accepting a JavaScript or Java file would run Semgrep with no applicable rules and produce zero findings, which the policy would read as PASS. That is a false "clean" result, the most dangerous output a security gate can give. Rejecting unsupported input is the fail-closed choice.
+The rules are written for Python, so only `.py` files are accepted (`validate_input()`, `app/pipeline.py`), and pasted code is scanned as `submitted.py`. Accepting a JavaScript or Java file would run Semgrep with no applicable rules and produce zero findings, which the policy would read as PASS. That is a false "clean" result, the most dangerous output a security gate can give. Rejecting unsupported input is the fail-closed choice.
 
 ### 3.6 Component tiers
 
@@ -270,6 +271,7 @@ These match the README:
 - **Python only.** Only `.py` files are accepted, because the rules are Python-only.
 - **SQLite resets on redeploy.** Run history lives in a file inside the container. The watch list from production signals is held in memory and resets on every restart.
 - **Simulated stages.** Code generation and production signals are simulated. There is no real Git, CI/CD or production integration.
+- **Streamlit live demo.** Its run history resets when the app restarts, and its watch list is separate from the FastAPI app's.
 - **LLM-dependent quality.** Prompt classification and triage quality depend on the configured model. The fail-closed paths limit the damage, not the quality.
 - **Input limits.** Prompt up to 2,000 characters, code up to 100 KB, UTF-8 only.
 
