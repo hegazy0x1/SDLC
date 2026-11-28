@@ -37,7 +37,7 @@ Tests use a temporary database and never create `runs.db`.
 | 9 Dashboard | Done |
 | 10 Production signal | Done |
 | 11 Deploy + README | Done: live on Streamlit Community Cloud (https://hegazysdlc.streamlit.app/), checked end to end 2026-11-28. Render deploy canceled; Dockerfile/render.yaml kept as an optional path. README screenshot still pending |
-| 12 Architecture draft | Human-revised and committed (`4a67c41`); ~4,600 words, over the 3,500 target |
+| 12 Architecture draft | Human rewrite committed (`37d6e1c`): ~2,300 words, within the 3,500 target; diagrams D1–D3 and `Docs/Mal_Architecture*.pdf` |
 | Streamlit live demo (extra, approved) | Done: merged (`a0096a6`), pushed, live and checked on Streamlit Community Cloud |
 
 Update this table at the end of each task, and change nothing else in this file unless the human asks.
@@ -74,4 +74,9 @@ Update this table at the end of each task, and change nothing else in this file 
 ## Session log
 
 - **2026-11-27/28:** Tasks 10–12 committed; policy 1.1; README expanded; deploy playbook written; everything pushed to `origin/master` (`d673178`). Next session: human creates the Render Blueprint and pastes the playbook step 4 outputs; then tick the Task 11 checklist, add the README screenshot, and optionally trim `ARCHITECTURE.md`.
-- **2026-11-28:** Streamlit live demo built (`app/pipeline.py`, `streamlit_app.py`, scanner Semgrep fallback), merged into `master` with fallback tag `pre-streamlit`, pushed, and deployed on Streamlit Community Cloud; checked end to end on the live URL (`vulnerable.py` on payments → BLOCK, signal works). Render canceled. README, ARCHITECTURE, `Docs/FALLBACK_PLAN.md` and the playbook updated. AGENT.md §3/§4/§9 updated for Streamlit. Open: README screenshot, optional `ARCHITECTURE.md` trim.
+- **2026-11-28:** Streamlit live demo built (`app/pipeline.py`, `streamlit_app.py`, scanner Semgrep fallback), merged into `master` with fallback tag `pre-streamlit`, pushed, and deployed on Streamlit Community Cloud; checked end to end on the live URL (`vulnerable.py` on payments → BLOCK, signal works). Render canceled. README, ARCHITECTURE, `Docs/FALLBACK_PLAN.md` and the playbook updated. AGENT.md §3/§4/§9 updated for Streamlit.
+- **2026-11-28 (later):** Human condensed `ARCHITECTURE.md` (~2,300 words) and added `Docs/Mal_Architecture.pdf` and `Docs/Mal_Architecture_Diagrams.pdf`; committed and pushed (`37d6e1c`). README got a "Live demo" section with the URL and a try-it guide. Open for next session:
+  - README screenshot.
+  - README line "The design, threat model and roadmap are in ARCHITECTURE.md" is stale (those sections were removed).
+  - ARCHITECTURE: "same JSON schema as the Part 1 triage" (line 94, D3) does not match the example fields; "prototype implements stages 1–5" overstates (no model ID recorded, no dependency scanning); "Mal" vs AGENT.md "MAL". Changes there need the PDFs re-exported by the human.
+  - Delete the untracked `.playwright-mcp/` folder (browser test snapshots).

@@ -4,7 +4,13 @@ A small web prototype of an AI-native secure SDLC pipeline for MAL, a licensed I
 
 > Demo only — do not paste real customer data or real secrets.
 
-**Live demo:** https://hegazysdlc.streamlit.app/ (Streamlit Community Cloud)
+## Live demo
+
+**[https://hegazysdlc.streamlit.app/](https://hegazysdlc.streamlit.app/)** (Streamlit Community Cloud)
+
+To try it: enter a prompt, upload `samples/vulnerable.py` (or paste its code), choose the `payments` component and click **Run**. Expected result: 8 Semgrep findings, AI triage per finding, and a **BLOCK** decision with a remediation brief. Then click **Simulate production signal** to put `payments` under watch. `samples/clean.py` shows the non-blocking path.
+
+The app may take a moment to wake up if it has been idle. Its run history and watch list reset whenever it restarts or redeploys.
 
 The design, threat model and roadmap are in [ARCHITECTURE.md](ARCHITECTURE.md).
 
