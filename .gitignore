@@ -3,3 +3,10 @@ __pycache__/
 *.db
 .venv/
 .streamlit/secrets.toml
+
+# Local agent and planning files (kept on disk, not in the repo)
+AGENT.md
+AGENT_TASKS.md
+CLAUDE.md
+Docs/DEPLOY_PLAYBOOK.md
+Docs/FALLBACK_PLAN.md
