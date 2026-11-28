@@ -37,9 +37,9 @@ A small web prototype of an AI-native secure SDLC pipeline for **MAL, a licensed
 | Storage | `sqlite3` from the standard library, file `runs.db` |
 | Scanner | Semgrep CLI, local rules file `rules/semgrep.yml` only |
 | LLM | `openai` Python package pointed at any OpenAI-compatible endpoint via env vars |
-| Frontend | One file, `app/static/index.html`: plain HTML, CSS, and vanilla JS. No frameworks, no CDN, no build step |
+| Frontend | One file, `app/static/index.html`: plain HTML, CSS, and vanilla JS. No frameworks, no CDN, no build step. Exception: Streamlit (`streamlit_app.py`) is allowed for the live-demo deployment only |
 | Tests | `pytest`, FastAPI `TestClient` (`httpx`) |
-| Deploy | One `Dockerfile` (python:3.11-slim), `render.yaml` |
+| Deploy | Live: Streamlit Community Cloud (`streamlit_app.py`). Optional: one `Dockerfile` (python:3.11-slim), `render.yaml` |
 
 **Forbidden:** Next.js/React/Vue, Node tooling, Tailwind, Postgres, SQLAlchemy, Alembic, Redis, Celery, Docker Compose, LangChain or any agent framework, Gitleaks, extra scanners, ORMs, and any background job system.
 
@@ -50,13 +50,15 @@ A small web prototype of an AI-native secure SDLC pipeline for **MAL, a licensed
 ```text
 app/
   __init__.py
-  main.py        # FastAPI routes, pipeline wiring, WATCHED set, serves static/
+  main.py        # FastAPI routes, WATCHED set, serves static/
+  pipeline.py    # validate_input(), run_pipeline(): shared by both front ends
   models.py      # ALL Pydantic models and shared constants
   scanner.py     # run_scan()
   policy.py      # decide(), POLICY_VERSION
   llm.py         # _chat_json(), classify_prompt(), triage_findings()
   store.py       # init(), save(), get(), list_runs()
   static/index.html
+streamlit_app.py # Streamlit live demo (same pipeline)
 rules/semgrep.yml
 samples/vulnerable.py
 samples/clean.py
@@ -187,11 +189,12 @@ Code generation and production signals are simulated, and the UI and README must
 
 - **Input limits:** prompt ≤ 2000 chars; code ≤ 100 KB; extension `.py` only (the Semgrep rules cover Python only, so accepting other languages would produce false "clean" results); reject non-UTF-8 content; component must be in `ALL_COMPONENTS`. Bad input → HTTP 400 with a clear message.
 - **Frontend:** insert dynamic data with `textContent` / `createElement` only. **Never `innerHTML`** with data.
+- **Streamlit:** never use `unsafe_allow_html`. Show untrusted text (prompts, code, findings, LLM output) with `st.text`, `st.code` or `st.dataframe` only.
 - **Secrets:** read from env vars only. Never hardcode keys, never log them, never return them in API responses. `.env` stays in `.gitignore`.
 - **Error logging:** for errors from external services, log only the exception type and HTTP status code. Never log the exception message, since provider errors can echo keys or request data. Text stored or shown in the UI also uses the exception type only.
 - **Logging:** don't log submitted code, prompts, or LLM responses in full.
 - **SQL:** parameterized queries only (`?` placeholders). No string-built SQL.
-- **Audit records are append-only:** save runs with plain `INSERT`, never `INSERT OR REPLACE`. Only the signal endpoint may update a run, and only to append a signal.
+- **Audit records are append-only:** save runs with plain `INSERT`, never `INSERT OR REPLACE`. Only the signal action (the API endpoint or the Streamlit button) may update a run, only through `store.append_signal`, and only to append a signal.
 - **Errors:** return generic messages to the client. Don't leak stack traces.
 - **Sample files:** fake values only (e.g. `sk_test_FAKE123`). Never real secrets or real personal data.
 - **UI banner:** "Demo only — do not paste real customer data or real secrets."

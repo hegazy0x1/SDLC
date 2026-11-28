@@ -1,6 +1,8 @@
 # Fallback plan: Streamlit live-demo merge
 
-What to do if the Streamlit merge causes a problem before or after deployment.
+What to do if the Streamlit merge or the live demo causes a problem.
+
+The live demo runs on Streamlit Community Cloud: https://hegazysdlc.streamlit.app/. The planned Render deployment was canceled on 2026-11-28; `Dockerfile` and `render.yaml` stay in the repo as an optional path (`DEPLOY_PLAYBOOK.md`).
 
 ---
 
@@ -8,10 +10,11 @@ What to do if the Streamlit merge causes a problem before or after deployment.
 
 | Item | Value |
 |---|---|
-| Fallback tag | `pre-streamlit` → `4dc6f7c` (last `master` commit before the merge) |
+| Fallback tag | `pre-streamlit` → `4dc6f7c` (last `master` commit before the merge), pushed to GitHub |
 | Feature branch | `streamlit-demo` (`1c7e0fe` code, `8815b90` docs) |
 | Merge commit on `master` | `a0096a6` (`--no-ff`, so one revert undoes the whole feature) |
-| Pushed? | **No.** `master` is 3 commits ahead of `origin/master` at the time of writing |
+| Pushed? | Yes. `master` and the tag are on `origin` |
+| Live deploy | Streamlit Community Cloud, main file `streamlit_app.py`, `LLM_*` values in the app's Secrets settings |
 
 What the merge changed: `app/pipeline.py` (new), `streamlit_app.py` (new), `app/main.py`, `app/scanner.py`, `requirements.txt` (`streamlit==1.67.0`), `README.md`, `ARCHITECTURE.md`, `.gitignore` (`.streamlit/secrets.toml`).
 
@@ -19,88 +22,78 @@ Not changed: `app/policy.py` (`POLICY_VERSION` stays `"1.1"`), `app/models.py`, 
 
 ---
 
-## 2. What was verified before the merge, and what was not
-
-Verified locally on the merged `master`:
+## 2. What was verified, and what was not
 
 | Check | Result |
 |---|---|
-| `pytest -q` | 50 passed |
+| `pytest -q` on the merged `master` | 50 passed |
 | Fresh venv from `requirements.txt` | installs, `pip check` clean |
 | Scan with Semgrep **not** on `PATH` (fallback to the interpreter's folder) | `ok`, 8 findings on `samples/vulnerable.py` |
-| `streamlit run streamlit_app.py` | starts, health `ok`, no errors in log |
-| `uvicorn app.main:app`, `vulnerable.py` on `payments` | BLOCK, policy 1.1 |
-| Streamlit UI with a real LLM, `vulnerable.py` on `payments` | BLOCK; simulated signal stored and component put under watch |
+| Local `streamlit run` and `uvicorn`, `vulnerable.py` on `payments` | BLOCK, policy 1.1 |
+| **Live app**, `vulnerable.py` on `payments` | Intake ALLOW, 8 findings, triage available, **BLOCK**, policy 1.1, remediation brief shown |
+| **Live app**, simulated signal | stored; `payments` put under watch |
 
-**Not verified:** the Docker build (Docker was not available), the Render deploy, the Streamlit Community Cloud deploy. The Docker image is larger because `requirements.txt` now includes Streamlit; the FastAPI app itself is unchanged.
+**Not verified:** the Docker build (Docker was not available). It is not used by the live demo.
 
 ---
 
-## 3. Before pushing: quick checks
+## 3. Before pushing a change
+
+Every push to `master` redeploys the live demo, and a restart clears its run history and watch list.
 
 ```bash
 source .venv/bin/activate
-git log --oneline -4                 # a0096a6 merge on top
 pytest -q                            # expect 50 passed
-docker build -t sdlc .               # on a machine with Docker
-docker run -p 8000:8000 --env-file .env sdlc
-curl -s localhost:8000/api/health    # {"status":"ok"}
-```
-
-Then push the branch and the tag, so the fallback point exists on GitHub too:
-
-```bash
+streamlit run streamlit_app.py       # quick manual run on http://localhost:8501
 git push origin master
-git push origin pre-streamlit
 ```
 
-Render auto-deploys on every push to `master` (see `DEPLOY_PLAYBOOK.md`), and each deploy wipes `runs.db`.
+After the redeploy, open the live app and run `samples/vulnerable.py` on `payments`: expect BLOCK with 8 findings.
 
 ---
 
 ## 4. Scenarios
 
-### A. Problem found **before** pushing
+### A. A change breaks the live demo
 
-Throw the merge away and go back to the tag:
-
-```bash
-git checkout master
-git reset --hard pre-streamlit
-```
-
-This only rewrites local history, which is safe because nothing was pushed. It also discards uncommitted changes to tracked files (for example `CLAUDE.md`), so commit or stash them first. The work is still on the `streamlit-demo` branch.
-
-### B. Problem found **after** pushing (Render app broken)
-
-Undo the merge with a new commit. Do **not** reset or force-push a shared branch.
+Undo the merge with a new commit. Do **not** reset or force-push `master`.
 
 ```bash
 git checkout master
 git revert -m 1 a0096a6        # -m 1 keeps master's side of the merge
-pytest -q                      # expect the pre-merge suite to pass
-git push origin master         # Render redeploys the pre-merge app
+pytest -q
+git push origin master
 ```
 
-Then check `https://<service>.onrender.com/api/health` and rerun `DEPLOY_PLAYBOOK.md` step 4.
+This removes `streamlit_app.py`, so the Streamlit app will no longer start. Use it only when the shared code (`app/pipeline.py`, `app/main.py`, `app/scanner.py`) is the problem and the FastAPI app must be restored; otherwise prefer B.
 
 To bring the feature back later, revert the revert (`git revert <revert-commit>`); merging `streamlit-demo` again will not work, because Git considers it already merged.
 
-### C. Only the Streamlit Community Cloud app has a problem
+### B. A later commit breaks the live demo
 
-Leave `master` alone. The FastAPI/Render deploy does not use `streamlit_app.py`. Pause or delete the app in the Streamlit Community Cloud dashboard and use the Render URL for the demo.
+Revert just that commit and push; the app redeploys:
 
-### D. Semgrep does not run on Streamlit Community Cloud
+```bash
+git revert <bad-commit>
+pytest -q
+git push origin master
+```
 
-The scanner fails closed: every run shows "Semgrep is not available" and is **BLOCK** (policy rule 1). The demo is safe but not useful. Use the Render deploy (scenario C). Do not change the scanner to report a missing Semgrep as "no findings".
+### C. The live app is down or stuck
 
-### E. LLM keys missing or wrong on either host
+In the Streamlit Community Cloud dashboard, open the app's **⋮** menu and choose **Reboot app**. If it still fails, check the app's logs there. As a last resort, run the demo locally (`streamlit run streamlit_app.py`, or `uvicorn app.main:app` for the FastAPI dashboard).
 
-Not a code problem. The app runs in fail-closed mode: prompt FLAG, triage unavailable, security reviewer required. Fix the three `LLM_*` values in the host's settings (Render: service → Environment; Streamlit: app → Secrets). Never put them in the repo.
+### D. Semgrep stops running on Streamlit Community Cloud
 
-### F. Render runs out of memory
+It ran on 2026-11-28. If it stops, the scanner fails closed: every run shows "Semgrep is not available" and is **BLOCK** (policy rule 1). The demo is safe but not useful; run it locally (scenario C). Do not change the scanner to report a missing Semgrep as "no findings".
 
-Unrelated to Streamlit (the FastAPI app does not import it). Follow `DEPLOY_PLAYBOOK.md`: change `plan` to `1c-2g` in `render.yaml`.
+### E. LLM keys missing, wrong or revoked
+
+Not a code problem. The app runs in fail-closed mode: prompt FLAG, triage unavailable, security reviewer required. Fix the three `LLM_*` values in the app's **⋮ → Settings → Secrets** (top-level TOML keys) and reboot if needed. Never put them in the repo. Rotate any key that was pasted into a chat or a file.
+
+### F. Stale state before a demo
+
+A previous test may leave components under watch, which adds a security reviewer to new runs. Reboot the app (scenario C) to clear the watch list and run history.
 
 ---
 
@@ -108,9 +101,9 @@ Unrelated to Streamlit (the FastAPI app does not import it). Follow `DEPLOY_PLAY
 
 | Symptom | Scenario | Action |
 |---|---|---|
-| Tests fail or Docker build fails, not pushed | A | `git reset --hard pre-streamlit` |
-| Render app down after push | B | `git revert -m 1 a0096a6`, push |
-| Streamlit Cloud app errors, Render fine | C | Pause Streamlit app, keep `master` |
-| Every Streamlit run is BLOCK with "Semgrep is not available" | D | Use Render for the demo |
-| Prompt always FLAG, triage unavailable | E | Fix `LLM_*` settings on the host |
-| Render out of memory | F | `plan: 1c-2g` |
+| Shared pipeline code broken after the merge | A | `git revert -m 1 a0096a6`, push |
+| A later commit broke the live app | B | `git revert <bad-commit>`, push |
+| Live app down or stuck | C | Reboot app; else run locally |
+| Every run is BLOCK with "Semgrep is not available" | D | Run locally |
+| Prompt always FLAG, triage unavailable | E | Fix `LLM_*` in Secrets |
+| Unexpected "under watch" reviewer before a demo | F | Reboot app |

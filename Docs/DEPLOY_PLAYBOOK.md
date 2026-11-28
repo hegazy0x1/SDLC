@@ -1,5 +1,7 @@
 # Deploy playbook: MAL Secure SDLC on Render
 
+> **Not in use.** The Render deployment was canceled on 2026-11-28. The live demo runs on Streamlit Community Cloud (https://hegazysdlc.streamlit.app/, see the README). This playbook is kept for reference in case the FastAPI app is deployed on Render later.
+
 Status: **dev mode** on the free plan. If it goes well, move to a paid plan (section 7).
 
 Source: Render docs (blueprint spec, Docker, web services, free tier, compute plans, disks, deploys, environment variables, health checks), read 2026-11-27. The pricing page returned 404, so prices are not included.

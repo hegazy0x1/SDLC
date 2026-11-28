@@ -2,7 +2,7 @@
 
 MAL is the licensed UAE Islamic neobank used as the context for this prototype.
 
-Sections 1 and 4–7 describe the target design. Sections 2 and 3 describe the prototype, citing the file that implements each claim. Where the prototype stops, the text says so.
+Sections 1 and 4–7 describe the target design. Sections 2 and 3 describe the prototype, citing the file that implements each claim. Where the prototype stops, the text says so. The prototype runs live at https://hegazysdlc.streamlit.app/ (Streamlit Community Cloud).
 
 ---
 
@@ -269,7 +269,7 @@ The following regimes are likely relevant:
 These match the README:
 
 - **Python only.** Only `.py` files are accepted, because the rules are Python-only.
-- **SQLite resets on redeploy.** Run history lives in a file inside the container. The watch list from production signals is held in memory and resets on every restart.
+- **SQLite resets on redeploy.** Run history lives in a file on the host's temporary disk. The watch list from production signals is held in memory and resets on every restart.
 - **Simulated stages.** Code generation and production signals are simulated. There is no real Git, CI/CD or production integration.
 - **Streamlit live demo.** Its run history resets when the app restarts, and its watch list is separate from the FastAPI app's.
 - **LLM-dependent quality.** Prompt classification and triage quality depend on the configured model. The fail-closed paths limit the damage, not the quality.

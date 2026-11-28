@@ -4,11 +4,13 @@ A small web prototype of an AI-native secure SDLC pipeline for MAL, a licensed I
 
 > Demo only — do not paste real customer data or real secrets.
 
+**Live demo:** https://hegazysdlc.streamlit.app/ (Streamlit Community Cloud)
+
 The design, threat model and roadmap are in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Screenshot
 
-screenshot added after deployment
+Screenshot pending. Until then, see the live demo linked above.
 
 ## Architecture
 
@@ -111,9 +113,11 @@ streamlit run streamlit_app.py
 
 Open http://localhost:8501. The app reads `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL` from the environment; if one is not set, it falls back to Streamlit secrets. Without them it runs in the same fail-closed, no-LLM mode.
 
-To deploy on Streamlit Community Cloud, point a new app at this repo with `streamlit_app.py` as the main file and Python 3.11, and paste the three variables into the app's Secrets settings (never into the repo). Semgrep is installed from `requirements.txt`; the scanner looks for it on `PATH` and then next to the Python interpreter, and if it is not found every scan fails and every run is BLOCK. Running on Streamlit Community Cloud has not been verified yet.
+To deploy on Streamlit Community Cloud, point a new app at this repo with `streamlit_app.py` as the main file and Python 3.11, and paste the three variables into the app's Secrets settings (never into the repo). Semgrep is installed from `requirements.txt`; the scanner looks for it on `PATH` and then next to the Python interpreter, and if it is not found every scan fails and every run is BLOCK. This is how the live demo is deployed; it was checked end to end on 2026-11-28 (Semgrep runs, the LLM is reached, `samples/vulnerable.py` on `payments` gives BLOCK). Every push to `master` redeploys it, and a restart clears its run history and watch list.
 
-## Deploy (Render or Railway)
+## Deploy with Docker (optional, not deployed)
+
+The live demo runs on Streamlit Community Cloud (above). The planned Render deployment was canceled; the `Dockerfile` and `render.yaml` are kept so the FastAPI app can still be deployed on a Docker host.
 
 - Push the repo to GitHub, then create one web service from it using the `Dockerfile`. On Render, `render.yaml` defines it as a Blueprint.
 - Set the three environment variables below in the service settings (they are not stored in the repo).
