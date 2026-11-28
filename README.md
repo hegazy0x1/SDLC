@@ -12,7 +12,7 @@ screenshot added after deployment
 
 ## Architecture
 
-A change moves through six stages, all run synchronously by `POST /api/runs`:
+A change moves through six stages. Stages 1–5 run synchronously in `run_pipeline()` (`app/pipeline.py`); stage 6 is a separate action on a stored run:
 
 - **Prompt Intake:** an LLM classifies the developer's prompt (risk level, categories). Code, not the model, maps that to ALLOW / FLAG / REJECT.
 - **Code Input (simulated AI generation):** the user pastes code or uploads a `.py` file. There is no real code generation.
@@ -20,7 +20,7 @@ A change moves through six stages, all run synchronously by `POST /api/runs`:
 - **AI Triage → Gated Merge Decision:** an LLM returns structured JSON per finding (validated with Pydantic), then `app/policy.py` decides BLOCK / WARN / PASS, lists the required reviewers and writes a remediation brief for every BLOCK.
 - **Production Signal (simulated):** a button attaches a SIMULATED signal to a run and puts its component under watch, so later runs on that component require a security reviewer.
 
-Every run is stored in SQLite (`runs.db`) and shown on a single-page dashboard at `/`.
+Every run is stored in SQLite (`runs.db`) and shown on a single-page dashboard at `/`. A Streamlit live demo (`streamlit_app.py`) calls the same `validate_input()` and `run_pipeline()`, so both front ends apply the same policy. The FastAPI app is the main app.
 
 ## Merge policy (version 1.1)
 
@@ -101,6 +101,18 @@ docker run -p 8000:8000 --env-file .env sdlc
 
 `.dockerignore` keeps `.env`, `runs.db`, `.venv/` and `.git/` out of the image, so your API key is passed at run time and never built in.
 
+## Run the Streamlit live demo
+
+```bash
+source .venv/bin/activate
+set -a; . ./.env; set +a           # export the LLM_* variables for this shell
+streamlit run streamlit_app.py
+```
+
+Open http://localhost:8501. The app reads `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL` from the environment; if one is not set, it falls back to Streamlit secrets. Without them it runs in the same fail-closed, no-LLM mode.
+
+To deploy on Streamlit Community Cloud, point a new app at this repo with `streamlit_app.py` as the main file and Python 3.11, and paste the three variables into the app's Secrets settings (never into the repo). Semgrep is installed from `requirements.txt`; the scanner looks for it on `PATH` and then next to the Python interpreter, and if it is not found every scan fails and every run is BLOCK. Running on Streamlit Community Cloud has not been verified yet.
+
 ## Deploy (Render or Railway)
 
 - Push the repo to GitHub, then create one web service from it using the `Dockerfile`. On Render, `render.yaml` defines it as a Blueprint.
@@ -158,6 +170,7 @@ Prompt classification comes from the LLM, so prompt-based rows can vary by model
 - Scanning covers Python only. Only `.py` files are accepted, because the rules are Python-only.
 - SQLite resets on redeploy. The watched-component list is held in memory and resets on every restart.
 - Code generation and production signals are simulated. There is no real Git, CI/CD or production integration.
+- The Streamlit live demo keeps its own run history, which resets when the app restarts, and its own watch list, separate from the FastAPI app's.
 - Prompt and triage quality depend on the configured LLM.
 - Input limits: prompt up to 2000 characters, code up to 100 KB, UTF-8 only.
 - The submitter chooses the component, and nothing checks it against the code. Mislabelled `financing` code skips the owner and Sharia rules.
@@ -178,7 +191,8 @@ Tests use a temporary database and mock every LLM call. Scanner tests run real S
 ## Project layout
 
 ```text
-app/main.py          routes, pipeline wiring, watch list
+app/main.py          FastAPI routes, watch list
+app/pipeline.py      validate_input(), run_pipeline(): shared by both front ends
 app/models.py        Pydantic models and shared constants
 app/scanner.py       run_scan(): Semgrep wrapper
 app/policy.py        decide(), POLICY_VERSION
@@ -188,4 +202,5 @@ app/static/index.html  dashboard (plain HTML/CSS/JS)
 rules/semgrep.yml    custom rules
 samples/             vulnerable.py and clean.py (fake values only)
 tests/               pytest suite
+streamlit_app.py     Streamlit live demo (same pipeline)
 ```
